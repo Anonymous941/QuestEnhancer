@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.widget.CheckBox
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -46,6 +47,11 @@ class ManagerActivity : Activity() {
     /** A change was made that only shows after a restart (catalog "after": "reboot"). */
     private var rebootNeeded = false
     private var systemUxRestartNeeded = false
+    /** [askToRecord]'s dialog is open. */
+    private var askingToRecord = false
+
+    /** The Manager's own state, in the app's data (gone with the app, nothing left on the headset). */
+    private val managerPrefs by lazy { getSharedPreferences("manager", MODE_PRIVATE) }
 
     private val preferences by lazy { getSharedPreferences("xposed_preferences", @Suppress("DEPRECATION") @SuppressLint("WorldReadableFiles") MODE_WORLD_READABLE) }
 
@@ -722,6 +728,9 @@ class ManagerActivity : Activity() {
         Thread {
             if (retryRoot) RootShell.retry()
             readTracked()
+            // Keeps an older cleanup module current (this version's removes more leftovers).
+            if (tracked.isNotEmpty() && !RootShell.isRefused) ensureCleanup()
+            val unrecorded = findUnrecorded()
             for (t in tweaks) {
                 val v = moduleId(t).takeIf { it.isNotEmpty() }?.let { installedVersion(it) }
                 val r = if (t.check.isBlank()) {
@@ -736,9 +745,73 @@ class ManagerActivity : Activity() {
             }
             runOnUiThread {
                 loading = false
-                if (!isDestroyed) drawContent()
+                if (!isDestroyed) {
+                    drawContent()
+                    if (unrecorded.isNotEmpty() && !askingToRecord) askToRecord(unrecorded)
+                }
             }
         }.start()
+    }
+
+    /**
+     * QuestEnhancer's own modules on the headset that [TRACKED] doesn't list, as id to
+     * version: v1.1.0-beta.1 installed modules but kept no list, so the cleanup module
+     * wouldn't remove them. Looked for until the user answers once. Background thread.
+     */
+    private fun findUnrecorded(): List<Pair<String, String>> {
+        if (RootShell.isRefused || managerPrefs.getBoolean(ASKED_TO_RECORD, false)) return emptyList()
+        val ids = bundled.values.map { it.id }.filter { it != CLEANUP_ID && it !in tracked }
+        if (ids.isEmpty()) return emptyList()
+        return RootShell.run("for m in ${ids.joinToString(" ")}; do p=/data/adb/modules/\$m; " +
+            "[ -f \$p/module.prop ] && [ ! -f \$p/remove ] && echo \"\$m \$(sed -n 's/^version=//p' \$p/module.prop)\"; done; true")
+            .output.lines().mapNotNull { l ->
+                val parts = l.trim().split(" ", limit = 2)
+                if (parts[0] in ids) parts[0] to parts.getOrElse(1) { "" } else null
+            }
+    }
+
+    /** A version QuestEnhancer itself shipped: this APK's, or v1.1.0-beta.1's. */
+    private fun shippedByUs(id: String, version: String) =
+        bundled.values.any { it.id == id && it.version == version } || BETA1_VERSIONS[id] == version
+
+    /**
+     * Asks once whether the modules [findUnrecorded] found should be removed if
+     * QuestEnhancer is uninstalled. Ours are ticked; a version we never shipped isn't
+     * (the user may have flashed it). Ticked ones are recorded as if installed here.
+     */
+    private fun askToRecord(found: List<Pair<String, String>>) {
+        askingToRecord = true
+        val boxes = found.map { (id, v) ->
+            CheckBox(this).apply {
+                text = if (shippedByUs(id, v)) "$id $v" else "$id $v (not a version QuestEnhancer shipped)"
+                isChecked = shippedByUs(id, v)
+            }
+        }
+        val view = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(TextView(this@ManagerActivity).apply {
+                text = "These modules are on the headset but QuestEnhancer has no record of them " +
+                    "(the first beta kept none). Ticked ones will be removed if QuestEnhancer is " +
+                    "uninstalled, like the modules it installs now. Untick any you want to keep."
+            })
+            boxes.forEach { addView(it) }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Clean these up with QuestEnhancer?")
+            .setView(view)
+            .setPositiveButton("Yes") { _, _ ->
+                val picked = found.indices.filter { boxes[it].isChecked }.map { found[it].first }
+                managerPrefs.edit().putBoolean(ASKED_TO_RECORD, true).apply()
+                Thread {
+                    picked.forEach { track(it) }
+                    readTracked()
+                    runOnUiThread { if (!isDestroyed) drawContent() }
+                }.start()
+            }
+            .setNegativeButton("No") { _, _ -> managerPrefs.edit().putBoolean(ASKED_TO_RECORD, true).apply() }
+            .setOnDismissListener { askingToRecord = false }
+            .show()
     }
 
     private fun label(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
@@ -762,6 +835,17 @@ private const val TRACKED = "$QE_DIR/installed"
 /** Modules to keep if QuestEnhancer is uninstalled, one id a line; read by the cleanup module. */
 private const val KEPT = "$QE_DIR/keep"
 private const val CLEANUP_ID = "qe_cleanup"
+/** [ManagerActivity.askToRecord] was answered. */
+private const val ASKED_TO_RECORD = "asked_to_record"
+/** Module versions v1.1.0-beta.1 installed (it kept no record of them). */
+private val BETA1_VERSIONS = mapOf(
+    "quest1_devsettings_fix" to "1.0",
+    "questled" to "v1.3.0-qe",
+    "questptcolor" to "v0.2.0",
+    "quest1_ui_sounds" to "v1.0.0",
+    "quest1_backlight" to "v1.0.0",
+    "q1_steamlink_usb" to "v1.3",
+)
 
 /**
  * A module on the headset. [pending]: installed, waiting for a restart. [off]: its disable
