@@ -37,7 +37,7 @@ setup() {
   done
   mkdir -p "$A/modules_update/questled" "$A/questptcolor"
   printf 'questled\nquest1_backlight\nquestptcolor\nq1_steamlink_usb\nbad/../x\n' > "$A/questenhancer/installed"
-  touch "$A/questled.conf" "$A/questled.log" "$A/qebacklight.conf" "$A/.qebacklight.loaded" "$A/q1_steamlink_usb.log"
+  touch "$A/questled.conf" "$A/questled.log" "$A/.questled.loaded" "$A/qebacklight.conf" "$A/.qebacklight.loaded" "$A/q1_steamlink_usb.log"
   printf '[persist.qe.library_hide]: [x]\n[persist.qe.library_sideloads]: [1]\n[persist.adb.tcp.port]: [5555]\n' > "$PROPS"
   # A daemon running from a module's folder, as questled.sh does.
   printf 'while :; do sleep 1; done\n' > "$A/modules/questled/questled.sh"

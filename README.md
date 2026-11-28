@@ -76,6 +76,15 @@ If the apps menu already won't open after an uninstall, installing
 QuestEnhancer again and enabling it in Vector should bring the hooks back,
 then do the steps above. (Not tested yet; a factory reset is the known fix.)
 
+**Installed v1.1.0-beta.1?** That first beta kept no record of the modules it
+installed, so its cleanup can't find them. When a newer QuestEnhancer first
+opens, it lists the modules it has no record of and asks whether to remove
+them on uninstall too (versions it shipped are ticked; untick any you flashed
+yourself). If you already uninstalled beta.1: install the new version, enable
+it in Vector, open it once and answer Yes, then follow the steps above. Or
+remove the modules yourself in Magisk > Modules, and unpin apps by hand until
+the dock fits (stock SystemUX shows them all and nothing trims the list).
+
 **Known problems**
 
 - UX Patcher (Lumince) hooks the same apps and stops QuestEnhancer working.

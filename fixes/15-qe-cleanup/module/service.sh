@@ -36,7 +36,7 @@ say "$APP is not installed: cleaning up"
 # reinstall). Gone with QuestEnhancer.
 leftovers() {
   case "$1" in
-    questled) echo "$ADB/questled.conf $ADB/questled.log" ;;
+    questled) echo "$ADB/questled.conf $ADB/questled.log $ADB/.questled.loaded" ;;
     quest1_backlight) echo "$ADB/qebacklight.conf $ADB/.qebacklight.loaded" ;;
     questptcolor) echo "$ADB/questptcolor" ;;
     q1_steamlink_usb) echo "$ADB/q1_steamlink_usb.log" ;;
