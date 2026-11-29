@@ -645,6 +645,7 @@ class MainHook : IXposedHookLoadPackage {
             "oculus_systemux:oculus_gls" to true, // enable AR simulation mode
             "oculus_systemux:oculus_systemux_destination_ui_persistent_invite_button" to true,
             "oculus_systemux:oculus_sysux_aui_bar_3d_apps" to true, // allows 3D apps to appear on recents, not sure why this is configurable
+            "oculus_systemux:oculus_sysux_aui_bar_customization" to true, // Pin/Unpin in the Library and saved dock pins; Meta sends it only with an account
             "oculus_systemux:oculus_sysux_aui_bar_customization_drag" to true, // allows customizing drag-and-drop
             "oculus_identity_local_account_mode:local_account_display_local_apps" to true, // shows all apps in local account mode
             "oculus_systemux:oculus_mobile_aui_v2_qp_killswitch" to true, // AD BLOCKER!  YAY!
