@@ -14,6 +14,7 @@ import java.io.File
  * WebRTC (liboculus_p2p.so) drops them in one of two places, and logs neither:
  * the encoder pause (send queue too long, or network down) or the frame dropper.
  *
+ * Off unless debug.qe.cast_diag is 1 when Horizon starts (see install()).
  * This turns on WebRTC's own diagnostics, changing nothing else:
  * 1. its detailed log, to logcat (tags libjingle / WebRTC);
  * 2. its trace events during each cast, written when the cast stops to
@@ -48,12 +49,30 @@ object HorizonCastHooks {
     @Volatile
     private var tracing = false
 
+    private const val DIAG_PROP = "debug.qe.cast_diag"
+
     fun install(cl: ClassLoader) {
-        hook("webrtc logging") { hookLibraryLoad(cl) }
-        hook("cast trace") { hookCastTrace(cl) }
-        hook("encoder timing") { HorizonEncoderTiming.install(cl) }
+        // The diagnostics (verbose WebRTC log, a trace file per cast, timing hooks on
+        // every encoded frame and on every glClear in Horizon) cost something on every
+        // cast, so they are off unless debug.qe.cast_diag is 1 when Horizon starts:
+        //   su -c setprop debug.qe.cast_diag 1   (then force-stop Horizon or reboot)
+        if (prop(DIAG_PROP) == "1") {
+            hook("webrtc logging") { hookLibraryLoad(cl) }
+            hook("cast trace") { hookCastTrace(cl) }
+            hook("encoder timing") { HorizonEncoderTiming.install(cl) }
+        } else {
+            XposedBridge.log("$TAG: cast diagnostics off ($DIAG_PROP is not 1)")
+        }
         hook("encoder priority") { HorizonEncoderPriority.install() }
         hook("encoder bitrate cap") { HorizonEncoderBitrate.install(cl) }
+    }
+
+    private fun prop(key: String): String = try {
+        XposedHelpers.callStaticMethod(
+            Class.forName("android.os.SystemProperties"), "get", key, ""
+        ) as String
+    } catch (t: Throwable) {
+        ""
     }
 
     private fun hook(name: String, block: () -> Unit) {
