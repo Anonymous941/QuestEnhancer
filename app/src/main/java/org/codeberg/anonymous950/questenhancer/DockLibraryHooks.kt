@@ -34,6 +34,7 @@ object DockLibraryHooks {
     private const val DYNAMIC_APPS_UTIL = "com.oculus.panelapp.anytimeui.utils.DynamicAppsUtil"
     private const val FAKE_APP_UTIL = "com.oculus.vrshell.util.FakeAppUtil"
     private const val APP = "com.oculus.library.model.App"
+    private const val APP_EDITOR = "com.oculus.library.model.App\$Editor"
 
     // The dock's view model, for the pinned count AppStateUtil reports.
     @Volatile
@@ -199,6 +200,16 @@ object DockLibraryHooks {
                 }
                 if (info.flags and ApplicationInfo.FLAG_SYSTEM != 0) return
                 param.result = appForPackage(cl, context, pkg)
+            }
+        })
+
+        // Without an account OCMS knows no apps and refuses every write ("Invalid
+        // credentials or user id"), and SystemUX doesn't catch that: a Library tap
+        // (LibraryApiUtil.markIsSeen_BLOCKING) crashed it, because getApp above made a
+        // local app look like one of OCMS's. Nothing in OCMS to update: 0 rows.
+        XposedHelpers.findAndHookMethod(ovrLibrary, "save", APP_EDITOR, object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                if (accountless) param.result = 0
             }
         })
 
