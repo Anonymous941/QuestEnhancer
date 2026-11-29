@@ -206,10 +206,39 @@ object DockLibraryHooks {
         // Without an account OCMS knows no apps and refuses every write ("Invalid
         // credentials or user id"), and SystemUX doesn't catch that: a Library tap
         // (LibraryApiUtil.markIsSeen_BLOCKING) crashed it, because getApp above made a
-        // local app look like one of OCMS's. Nothing in OCMS to update: 0 rows.
+        // local app look like one of OCMS's. Nothing goes to OCMS (0 rows). The "new"
+        // dot and recent activity go where Meta keeps them for its own fake tiles
+        // (LibraryStateHelper.saveFakeAppState): the "<pkg>_is_unseen" and
+        // "<pkg>_recent_activity" records FakeAppUtil already made for each local app.
+        val fakeAppPrefs = XposedHelpers.getStaticObjectField(
+            XposedHelpers.findClass(FAKE_APP_UTIL, cl), "Companion"
+        )
         XposedHelpers.findAndHookMethod(ovrLibrary, "save", APP_EDITOR, object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
-                if (accountless) param.result = 0
+                if (!accountless) return
+                param.result = 0
+                // A callback that throws has its result dropped and the write would go
+                // out: keep the local copy from ever throwing.
+                try {
+                    saveLocally(param)
+                } catch (t: Throwable) {
+                    XposedBridge.log("$TAG: Library state not kept: $t")
+                }
+            }
+
+            private fun saveLocally(param: MethodHookParam) {
+                val editor = param.args[0] ?: return
+                val pkg = XposedHelpers.getObjectField(editor, "packageName") as String? ?: return
+                val unseen = XposedHelpers.getObjectField(editor, "isUnseen") as java.util.Optional<*>
+                val recent = XposedHelpers.getObjectField(editor, "recentActivityMs") as java.util.Optional<*>
+                if (!unseen.isPresent && !recent.isPresent) return
+                val context = XposedHelpers.getObjectField(param.thisObject, "mContext") as Context
+                val prefs = XposedHelpers.callMethod(fakeAppPrefs, "getSharedPreferences", context)
+                    as android.content.SharedPreferences
+                val edit = prefs.edit()
+                if (unseen.isPresent) edit.putBoolean(pkg + "_is_unseen", unseen.get() as Boolean)
+                if (recent.isPresent) edit.putLong(pkg + "_recent_activity", recent.get() as Long)
+                edit.apply()
             }
         })
 
