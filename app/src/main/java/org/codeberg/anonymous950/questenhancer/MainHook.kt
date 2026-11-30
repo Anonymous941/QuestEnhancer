@@ -647,6 +647,11 @@ class MainHook : IXposedHookLoadPackage {
             "oculus_systemux:oculus_sysux_aui_bar_3d_apps" to true, // allows 3D apps to appear on recents, not sure why this is configurable
             "oculus_systemux:oculus_sysux_aui_bar_customization" to true, // Pin/Unpin in the Library and saved dock pins; Meta sends it only with an account
             "oculus_systemux:oculus_sysux_aui_bar_customization_drag" to true, // allows customizing drag-and-drop
+            // Local UI polish Meta sends only with an account; each is a plain on/off read by SystemUX, no account data behind it (decompile-verified)
+            "oculus_systemux:oculus_quick_settings_button_labels_toggle" to true, // shows text labels under the Quick Settings buttons (QuickSettingsViewModel.getButtonLabelsEnabled)
+            "oculus_systemux:oculus_systemux_controlbar_hitslop_buttons" to true, // larger tap targets on the control bar (ControlBarViewModel.isHitSlopEnabled)
+            "oculus_notifications:toast_hover_pause_available" to true, // hovering a toast pauses its auto-dismiss (AnytimeUIAndroidPanelApp.onHoverEnter)
+            "oculus_notifications:vr_notif_feed_group" to true, // groups the notification feed (NotificationFeedView mGroupNotifs)
             "oculus_identity_local_account_mode:local_account_display_local_apps" to true, // shows all apps in local account mode
             "oculus_systemux:oculus_mobile_aui_v2_qp_killswitch" to true, // AD BLOCKER!  YAY!
             "oculus_systemux:oculus_social_party_fb_upsell" to false, // blocks some of it begging you to get a Facebook account
