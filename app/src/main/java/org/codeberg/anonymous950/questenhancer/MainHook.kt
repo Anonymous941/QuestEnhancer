@@ -23,7 +23,7 @@ class MainHook : IXposedHookLoadPackage {
             try {
                 CastTeardownHooks.installHorizon(lpparam.classLoader)
             } catch (t: Throwable) {
-                XposedBridge.log("QuestEnhancer/CastTeardown: Horizon hook not installed: ${'$'}t")
+                XposedBridge.log("QuestEnhancer/CastTeardown: Horizon hook not installed: $t")
             }
             return
         }
@@ -32,12 +32,12 @@ class MainHook : IXposedHookLoadPackage {
             try {
                 VrCastHooks.install(lpparam.classLoader)
             } catch (t: Throwable) {
-                XposedBridge.log("QuestEnhancer/Cast: vrcast hook not installed: ${'$'}t")
+                XposedBridge.log("QuestEnhancer/Cast: vrcast hook not installed: $t")
             }
             try {
                 CastTeardownHooks.installVrCast(lpparam.classLoader)
             } catch (t: Throwable) {
-                XposedBridge.log("QuestEnhancer/CastTeardown: vrcast hook not installed: ${'$'}t")
+                XposedBridge.log("QuestEnhancer/CastTeardown: vrcast hook not installed: $t")
             }
             return
         }
@@ -46,7 +46,15 @@ class MainHook : IXposedHookLoadPackage {
             try {
                 OcmsUpdateHooks.install(lpparam.classLoader)
             } catch (t: Throwable) {
-                XposedBridge.log("QuestEnhancer/OcmsUpdates: hook not installed: ${'$'}t")
+                XposedBridge.log("QuestEnhancer/OcmsUpdates: hook not installed: $t")
+            }
+            return
+        }
+        if (lpparam.packageName == "com.oculus.os.vrusb") {
+            try {
+                VrUsbHooks.install(lpparam.classLoader)
+            } catch (t: Throwable) {
+                XposedBridge.log("QuestEnhancer/VrUsb: hook not installed: $t")
             }
             return
         }

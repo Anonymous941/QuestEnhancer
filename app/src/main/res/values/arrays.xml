@@ -6,5 +6,6 @@
         <item>com.oculus.horizon</item>
         <item>com.oculus.vrcast</item>
         <item>com.oculus.ocms</item>
+        <item>com.oculus.os.vrusb</item>
     </string-array>
 </resources>

@@ -1222,6 +1222,12 @@
       "controls": [
         {
           "type": "switch",
+          "label": "Always allow MTP connections",
+          "preference": "always_allow_mtp",
+          "preferenceDefault": false
+        },
+        {
+          "type": "switch",
           "label": "Block device config updates",
           "hint": "Prevents Meta from changing invisible settings in the background.",
           "preference": "block_device_config_updates",
