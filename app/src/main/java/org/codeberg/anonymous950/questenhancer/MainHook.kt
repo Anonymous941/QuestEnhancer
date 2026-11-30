@@ -58,24 +58,10 @@ class MainHook : IXposedHookLoadPackage {
         // I'm not sure if this causes a problem but better safe than sorry
         preferences.reload()
 
-        val appStateUtil =
-            XposedHelpers.findClass("com.oculus.vrshell.util.AppStateUtil", lpparam.classLoader)
-        val appUtils = XposedHelpers.findClass(
-            "com.oculus.panelapp.library.utils.LibraryAppUtils", lpparam.classLoader
-        )
-        val appBuilderClass =
-            XposedHelpers.findClass($$"com.oculus.library.model.App$Builder", lpparam.classLoader)
-
-        val menuEnum = XposedHelpers.findClass(
-            "com.oculus.panelapp.library.models.LibraryAppTileContextMenuItem", lpparam.classLoader
-        )
-        val UNINSTALL = XposedHelpers.getStaticObjectField(menuEnum, "UNINSTALL")
-        val LOCK = XposedHelpers.getStaticObjectField(menuEnum, "LOCK")
-        val UNLOCK = XposedHelpers.getStaticObjectField(menuEnum, "UNLOCK")
-        val PIN = XposedHelpers.getStaticObjectField(menuEnum, "PIN")
-        val UNPIN = XposedHelpers.getStaticObjectField(menuEnum, "UNPIN")
-        val REMOVE = XposedHelpers.getStaticObjectField(menuEnum, "REMOVE")
-
+        // Force the device-config flags first, and keep the dock/Library hooks (which
+        // include the no-account crash fix) independent, so a single renamed class on
+        // some SystemUX build can only disable its own group, not every later hook.
+        safely("device config overrides") {
         val deviceConfigOverride = DeviceConfigOverride()
         // The hand tracking flags may change how SystemUX runs hand tracking, not only
         // show settings; the Manager's "Hand tracking flags" switch leaves them to Meta.
@@ -175,6 +161,35 @@ class MainHook : IXposedHookLoadPackage {
         deviceConfigMethodHook(
             DeviceConfigValue.String::class, "getString", "getDeviceString", "getStringDefault"
         )
+        }
+
+        safely("dock and library") {
+        // dock: 10 pins, no default pins; Library without a Meta account
+        DockLibraryHooks.install(
+            lpparam.classLoader,
+            preferences.getInt("dock_max_pins", DockLibraryHooks.MOST_PINNED)
+        )
+        LibraryTileHooks.install(lpparam.classLoader)
+        }
+
+        safely("library and shell tweaks") {
+        val appStateUtil =
+            XposedHelpers.findClass("com.oculus.vrshell.util.AppStateUtil", lpparam.classLoader)
+        val appUtils = XposedHelpers.findClass(
+            "com.oculus.panelapp.library.utils.LibraryAppUtils", lpparam.classLoader
+        )
+        val appBuilderClass =
+            XposedHelpers.findClass($$"com.oculus.library.model.App$Builder", lpparam.classLoader)
+
+        val menuEnum = XposedHelpers.findClass(
+            "com.oculus.panelapp.library.models.LibraryAppTileContextMenuItem", lpparam.classLoader
+        )
+        val UNINSTALL = XposedHelpers.getStaticObjectField(menuEnum, "UNINSTALL")
+        val LOCK = XposedHelpers.getStaticObjectField(menuEnum, "LOCK")
+        val UNLOCK = XposedHelpers.getStaticObjectField(menuEnum, "UNLOCK")
+        val PIN = XposedHelpers.getStaticObjectField(menuEnum, "PIN")
+        val UNPIN = XposedHelpers.getStaticObjectField(menuEnum, "UNPIN")
+        val REMOVE = XposedHelpers.getStaticObjectField(menuEnum, "REMOVE")
 
         // add pin/unpin to unknown sources
         XposedHelpers.findAndHookMethod(
@@ -546,13 +561,15 @@ class MainHook : IXposedHookLoadPackage {
             "isDebugBarEnabled",
             XC_MethodReplacement.returnConstant(preferences.getBoolean("enable_dock_debug_bar", true))
         )
+        }
+    }
 
-        // dock: 10 pins, no default pins; Library without a Meta account
-        DockLibraryHooks.install(
-            lpparam.classLoader,
-            preferences.getInt("dock_max_pins", DockLibraryHooks.MOST_PINNED)
-        )
-        LibraryTileHooks.install(lpparam.classLoader)
+    private fun safely(label: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (t: Throwable) {
+            XposedBridge.log("QuestEnhancer: $label not fully installed: $t")
+        }
     }
 
     companion object {
